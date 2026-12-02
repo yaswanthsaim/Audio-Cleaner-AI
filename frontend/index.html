@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AudioCleaner AI — Full-Stack Speech Enhancement Studio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div>
+          <h1>AudioCleaner <span class="badge">AI Studio</span></h1>
+          <p class="subtitle">Full-Stack Speech Enhancement • SpeechBrain MetricGAN+ &amp; Supabase PostgreSQL</p>
+        </div>
+      </div>
+
+      <nav class="nav-actions">
+        <div class="status-pill" id="engineStatus">
+          <span class="dot"></span>
+          <span>Connected</span>
+        </div>
+        <div class="user-pill" id="userBadge">
+          <span id="userDisplayName">Loading user...</span>
+          <span class="role-tag" id="userRoleTag">student</span>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm">Logout</button>
+      </nav>
+    </header>
+
+    <!-- Main Studio Grid -->
+    <main class="grid-layout">
+      <!-- Left Panel: Audio Input & AI Controls -->
+      <section class="card control-panel">
+        <h2>1. Audio Input Source</h2>
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="upload" role="tab" aria-selected="true">Upload Audio</button>
+          <button class="tab-btn" data-tab="record" role="tab" aria-selected="false">Live Mic</button>
+          <button class="tab-btn" data-tab="demo" role="tab" aria-selected="false">Noisy Demo</button>
+        </div>
+
+        <div class="tab-content active" id="tab-upload">
+          <label class="dropzone" id="dropzone" for="audioFileInput">
+            <input type="file" id="audioFileInput" accept="audio/*" hidden />
+            <div class="drop-icon">🎙️</div>
+            <p class="drop-title">Drop audio file here or <span>browse</span></p>
+            <p class="drop-hint">Supports WAV, MP3, OGG, M4A (Max 15MB)</p>
+          </label>
+        </div>
+
+        <div class="tab-content" id="tab-record">
+          <div class="record-box">
+            <p class="record-desc">Record live voice from your microphone with raw ambient noise.</p>
+            <div class="record-controls">
+              <button id="recordBtn" class="btn btn-danger">Start Recording</button>
+              <span id="recordTimer" class="timer">00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-content" id="tab-demo">
+          <div class="record-box">
+            <p class="record-desc">Generate a 4-second synthetic vocal clip contaminated with 60Hz hum and fan static.</p>
+            <button id="generateDemoBtn" class="btn btn-secondary">Synthesize Noisy Clip (4s)</button>
+          </div>
+        </div>
+
+        <div class="file-meta hidden" id="fileMeta">
+          <div>
+            <strong id="fileName">sample.wav</strong>
+            <span id="fileDetails">44.1 kHz • 0.0s • Mono</span>
+          </div>
+          <button id="resetBtn" class="btn-text">Clear</button>
+        </div>
+
+        <hr class="divider" />
+
+        <h2>2. AI &amp; DSP Parameters</h2>
+        <div class="model-banner">
+          <strong>AI Model:</strong> <code>speechbrain/metricgan-plus-voicebank</code>
+        </div>
+
+        <div class="presets">
+          <button class="preset-chip active" data-preset="balanced">Balanced Voice</button>
+          <button class="preset-chip" data-preset="aggressive">Heavy Fan / AC</button>
+          <button class="preset-chip" data-preset="podcast">Podcast Studio</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="noiseFloorSlider">Noise Floor Threshold</label>
+            <span id="noiseFloorVal">-38 dB</span>
+          </div>
+          <input type="range" id="noiseFloorSlider" min="-65" max="-15" value="-38" step="1" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="reductionSlider">Spectral Noise Suppression</label>
+            <span id="reductionVal">75%</span>
+          </div>
+          <input type="range" id="reductionSlider" min="0" max="100" value="75" step="1" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="claritySlider">Vocal Formant Clarity EQ</label>
+            <span id="clarityVal">60%</span>
+          </div>
+          <input type="range" id="claritySlider" min="0" max="100" value="60" step="1" />
+        </div>
+
+        <button id="processBtn" class="btn btn-primary btn-full" disabled>
+          Run AI Noise Removal
+        </button>
+      </section>
+
+      <!-- Right Panel: Waveforms, Playback & Save to Supabase -->
+      <section class="card workspace-panel">
+        <div class="workspace-header">
+          <h2>3. Acoustic Analysis &amp; A/B Comparison</h2>
+          <div class="metrics-bar">
+            <div class="metric">
+              <span class="metric-label">Est. SNR Gain</span>
+              <span class="metric-value" id="snrGainMetric">-- dB</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Noise Removed</span>
+              <span class="metric-value" id="noiseRemovedMetric">-- %</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-block">
+          <div class="canvas-label">
+            <span>Original Input Signal (Noisy)</span>
+            <span class="tag tag-warn">Raw Audio</span>
+          </div>
+          <canvas id="rawCanvas" width="760" height="115"></canvas>
+        </div>
+
+        <div class="canvas-block">
+          <div class="canvas-label">
+            <span>AI-Enhanced Output Signal</span>
+            <span class="tag tag-ok">Cleaned Speech</span>
+          </div>
+          <canvas id="cleanCanvas" width="760" height="115"></canvas>
+        </div>
+
+        <div class="canvas-block">
+          <div class="canvas-label">
+            <span>Live Frequency Spectrum (FFT)</span>
+            <span id="playheadTime" class="mono">00:00.0 / 00:00.0</span>
+          </div>
+          <canvas id="spectrumCanvas" width="760" height="95"></canvas>
+        </div>
+
+        <div class="playback-bar">
+          <button id="playPauseBtn" class="btn btn-secondary" disabled>▶ Play</button>
+          <button id="stopBtn" class="btn btn-secondary" disabled>■ Stop</button>
+
+          <div class="ab-toggle">
+            <button id="modeCleanBtn" class="ab-btn active" disabled>Cleaned Audio</button>
+            <button id="modeRawBtn" class="ab-btn" disabled>Original (Bypass)</button>
+          </div>
+
+          <button id="downloadBtn" class="btn btn-success" disabled>⬇ Export WAV</button>
+        </div>
+
+        <!-- Save to Supabase PostgreSQL Form (CREATE operation) -->
+        <div class="save-db-box">
+          <h3>4. Save Session to Supabase PostgreSQL</h3>
+          <div class="save-row">
+            <input type="text" id="sessionTitleInput" placeholder="Session title (e.g., Lecture Recording #1)" />
+            <input type="text" id="sessionNotesInput" placeholder="Optional notes (e.g., Removed AC hum)" />
+            <button id="saveHistoryBtn" class="btn btn-primary" disabled>Save to Database</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Full-Width Section: Supabase PostgreSQL CRUD History Table -->
+    <section class="card history-section">
+      <div class="workspace-header">
+        <div>
+          <h2>5. Cloud Processing History (Supabase PostgreSQL CRUD)</h2>
+          <p class="subtitle">Records stored persistently in your online PostgreSQL database with Row-Level Security.</p>
+        </div>
+        <button id="refreshHistoryBtn" class="btn btn-secondary btn-sm">↻ Refresh Records</button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Session Title</th>
+              <th>Source File</th>
+              <th>AI Model</th>
+              <th>Preset</th>
+              <th>Noise Cut</th>
+              <th>SNR Gain</th>
+              <th>Notes</th>
+              <th>Actions (Update / Delete)</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <tr>
+              <td colspan="8" class="empty-cell">Loading records from Supabase...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Capstone Project • Full-Stack AI Audio Enhancement • Node.js + Express + Supabase PostgreSQL + SpeechBrain MetricGAN+</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

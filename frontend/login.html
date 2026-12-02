@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — AudioCleaner AI</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="brand center-brand">
+        <div class="logo-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div>
+          <h1>AudioCleaner <span class="badge">AI</span></h1>
+          <p class="subtitle">Speech Enhancement &amp; Noise Suppression Platform</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="showLoginTab" class="tab-btn active" type="button">Login</button>
+        <button id="showRegisterTab" class="tab-btn" type="button">Register</button>
+      </div>
+
+      <div id="authAlert" class="alert hidden"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <div class="form-group">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" placeholder="student@university.edu" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">
+          Sign In to Studio
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="auth-form hidden">
+        <div class="form-group">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" placeholder="e.g., Arjun Sharma" required />
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" placeholder="student@university.edu" required />
+        </div>
+        <div class="form-group">
+          <label for="regRole">Account Role</label>
+          <select id="regRole">
+            <option value="student">Student / Researcher</option>
+            <option value="creator">Podcast / Content Creator</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Password (Min. 6 characters)</label>
+          <input type="password" id="regPassword" minlength="6" placeholder="Create a secure password" required />
+        </div>
+        <button type="submit" id="registerSubmitBtn" class="btn btn-primary btn-full">
+          Create Account
+        </button>
+      </form>
+
+      <p class="auth-footer">
+        Secured by <strong>Supabase Authentication</strong> &amp; PostgreSQL RLS
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const showLoginTab = document.getElementById('showLoginTab');
+    const showRegisterTab = document.getElementById('showRegisterTab');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const authAlert = document.getElementById('authAlert');
+
+    // Redirect if already logged in
+    if (localStorage.getItem('ac_access_token')) {
+      window.location.href = '/index.html';
+    }
+
+    function showAlert(msg, isError = true) {
+      authAlert.textContent = msg;
+      authAlert.className = isError ? 'alert alert-error' : 'alert alert-success';
+      authAlert.classList.remove('hidden');
+    }
+
+    showLoginTab.addEventListener('click', () => {
+      showLoginTab.classList.add('active');
+      showRegisterTab.classList.remove('active');
+      loginForm.classList.remove('hidden');
+      registerForm.classList.add('hidden');
+      authAlert.classList.add('hidden');
+    });
+
+    showRegisterTab.addEventListener('click', () => {
+      showRegisterTab.classList.add('active');
+      showLoginTab.classList.remove('active');
+      registerForm.classList.remove('hidden');
+      loginForm.classList.add('hidden');
+      authAlert.classList.add('hidden');
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('loginSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      authAlert.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('loginEmail').value.trim(),
+            password: document.getElementById('loginPassword').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Login failed');
+
+        localStorage.setItem('ac_access_token', data.session.access_token);
+        localStorage.setItem('ac_user_email', data.user.email);
+        window.location.href = '/index.html';
+      } catch (err) {
+        showAlert(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In to Studio';
+      }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('registerSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+      authAlert.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: document.getElementById('regName').value.trim(),
+            email: document.getElementById('regEmail').value.trim(),
+            role: document.getElementById('regRole').value,
+            password: document.getElementById('regPassword').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Registration failed');
+
+        if (data.session && data.session.access_token) {
+          localStorage.setItem('ac_access_token', data.session.access_token);
+          localStorage.setItem('ac_user_email', data.user.email);
+          window.location.href = '/index.html';
+        } else {
+          showAlert(data.message, false);
+          registerForm.reset();
+        }
+      } catch (err) {
+        showAlert(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    });
+  </script>
+</body>
+</html>
